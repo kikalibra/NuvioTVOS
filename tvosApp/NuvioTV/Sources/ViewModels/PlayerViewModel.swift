@@ -132,6 +132,10 @@ class PlayerViewModel: ObservableObject {
         startPolling()
     }
 
+    func setMuted(_ muted: Bool) {
+        playerController.setMuted(muted)
+    }
+
     // MARK: - Polling (mirrors MPV state into the published properties)
 
     private func startPolling() {

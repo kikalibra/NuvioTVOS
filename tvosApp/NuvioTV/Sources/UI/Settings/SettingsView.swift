@@ -2,27 +2,27 @@ import SwiftUI
 import UIKit
 
 private enum SettingsCategory: String, CaseIterable, Identifiable {
-    case account = "Account & Profiles"
-    case appearance = "Appearance"
-    case layout = "Layout & Discovery"
-    case integrations = "Integrations"
-    case playback = "Playback"
-    case subtitles = "Subtitle Style"
-    case advanced = "Advanced"
-    case about = "About"
+    case account = "Cuenta y perfiles"
+    case appearance = "Apariencia"
+    case layout = "Inicio y catalogos"
+    case integrations = "Add-ons"
+    case playback = "Reproduccion"
+    case subtitles = "Subtitulos"
+    case advanced = "Avanzado"
+    case about = "Acerca de"
 
     var id: String { rawValue }
 
     var subtitle: String {
         switch self {
-        case .account: return "Profile identity and local account preferences"
-        case .appearance: return "Theme, language, and display comfort"
-        case .layout: return "Home rows, discovery, posters, and metadata"
-        case .integrations: return "Trakt, TMDB, MDBList, and debrid keys"
-        case .playback: return "Player, subtitles, audio, trailers, and cache"
-        case .subtitles: return "How subtitles look on every video you watch"
-        case .advanced: return "Focus behavior, diagnostics, and reset tools"
-        case .about: return "Version, engine, and open-source notices"
+        case .account: return "Identidad del perfil y preferencias locales"
+        case .appearance: return "Tema, idioma y comodidad de lectura"
+        case .layout: return "Filas, posters, descubrimiento y metadatos"
+        case .integrations: return "Add-ons instalados, TMDB, Trakt y debrid"
+        case .playback: return "Reproductor, audio, subtitulos, trailers y cache"
+        case .subtitles: return "Aspecto de los subtitulos en cada video"
+        case .advanced: return "Foco, diagnostico y herramientas de reinicio"
+        case .about: return "Version, motor y avisos de codigo abierto"
         }
     }
 
@@ -806,13 +806,13 @@ private struct AppearanceSettingsView: View {
     @AppStorage(SettingsKey.theme) private var theme = SettingsAccent.white.rawValue
     @AppStorage(SettingsKey.bodyColor) private var bodyColor = SettingsBackground.charcoal.rawValue
     @AppStorage(SettingsKey.font) private var font = "Inter"
-    @AppStorage(SettingsKey.language) private var language = "System"
+    @AppStorage(SettingsKey.language) private var language = "Spanish"
     @AppStorage(SettingsKey.amoled) private var amoled = false
     @AppStorage(SettingsKey.amoledSurfaces) private var amoledSurfaces = false
     @AppStorage(SettingsKey.reduceMotion) private var reduceMotion = false
 
     private let fonts = ["Inter", "System", "Rounded", "Serif"]
-    private let languages = ["System", "English", "Norwegian", "Spanish", "French", "German", "Japanese"]
+    private let languages = ["Spanish"]
 
     private var accentSwatches: [SettingsSwatch] {
         SettingsAccent.allCases.map { SettingsSwatch(id: $0.rawValue, label: $0.rawValue, color: $0.color) }
@@ -824,24 +824,24 @@ private struct AppearanceSettingsView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 22) {
-            SettingsGroup(title: "Focus Outline", subtitle: "Accent color used for focused cards and controls") {
+            SettingsGroup(title: "Contorno del foco", subtitle: "Color de acento para tarjetas y controles enfocados") {
                 SettingsSwatchRow(swatches: accentSwatches, selection: $theme, accentColor: accentColor)
                     .settingsEntryAnchor()
             }
 
-            SettingsGroup(title: "App Background", subtitle: "Body background color behind every screen") {
+            SettingsGroup(title: "Fondo de la app", subtitle: "Color de fondo en todas las pantallas") {
                 SettingsSwatchRow(swatches: backgroundSwatches, selection: $bodyColor, accentColor: accentColor)
 
                 SettingsToggleRow(
-                    title: "AMOLED Mode",
-                    subtitle: "Force a pure black background, overriding the choice above",
+                    title: "Modo AMOLED",
+                    subtitle: "Fuerza fondo negro puro",
                     isOn: $amoled,
                     accentColor: accentColor
                 )
 
                 SettingsToggleRow(
-                    title: "AMOLED Surfaces",
-                    subtitle: "Flatten card and row surfaces when AMOLED mode is enabled",
+                    title: "Superficies AMOLED",
+                    subtitle: "Simplifica tarjetas y filas con AMOLED activo",
                     isOn: $amoledSurfaces,
                     accentColor: accentColor
                 )
@@ -849,26 +849,26 @@ private struct AppearanceSettingsView: View {
                 .disabled(!amoled)
             }
 
-            SettingsGroup(title: "Text & Motion", subtitle: "Readable defaults for the TV room") {
+            SettingsGroup(title: "Texto y movimiento", subtitle: "Valores legibles para television") {
                 SettingsOptionRow(
-                    title: "Font",
-                    subtitle: "Preferred app typeface",
+                    title: "Fuente",
+                    subtitle: "Tipo de letra preferido",
                     selection: $font,
                     options: fonts,
                     accentColor: accentColor
                 )
 
                 SettingsOptionRow(
-                    title: "Language",
-                    subtitle: "Interface language preference",
+                    title: "Idioma",
+                    subtitle: "Idioma unico de la interfaz",
                     selection: $language,
                     options: languages,
                     accentColor: accentColor
                 )
 
                 SettingsToggleRow(
-                    title: "Reduce Motion",
-                    subtitle: "Use calmer focus transitions and page motion",
+                    title: "Reducir movimiento",
+                    subtitle: "Usa transiciones de foco mas calmadas",
                     isOn: $reduceMotion,
                     accentColor: accentColor
                 )
@@ -880,7 +880,7 @@ private struct AppearanceSettingsView: View {
 private struct LayoutDiscoverySettingsView: View {
     let accentColor: Color
 
-    @AppStorage(SettingsKey.homeLayout) private var homeLayout = "Modern"
+    @AppStorage(SettingsKey.homeLayout) private var homeLayout = "Compact"
     @AppStorage(SettingsKey.heroEnabled) private var heroEnabled = true
     @AppStorage(SettingsKey.posterLabels) private var posterLabels = false
     @AppStorage(SettingsKey.catalogAddonNames) private var catalogAddonNames = true
@@ -889,16 +889,16 @@ private struct LayoutDiscoverySettingsView: View {
     @AppStorage(SettingsKey.hideUnreleased) private var hideUnreleased = false
     @AppStorage(SettingsKey.showFullDates) private var showFullDates = true
 
-    private let layouts = ["Modern", "Classic", "Compact"]
+    private let layouts = ["Compact"]
     private let discoverLocations = ["Search", "Home", "Library", "Off"]
     private let continueWatchingSorts = ["Default", "Recently watched", "Release order", "Next up"]
 
     var body: some View {
         VStack(alignment: .leading, spacing: 22) {
-            SettingsGroup(title: "Home Layout", subtitle: "How the home screen presents rows and artwork") {
+            SettingsGroup(title: "Diseno de inicio", subtitle: "Como se muestran filas, posters y arte") {
                 SettingsOptionRow(
-                    title: "Layout",
-                    subtitle: "Primary home browsing style",
+                    title: "Diseno",
+                    subtitle: "Estilo principal de navegacion",
                     selection: $homeLayout,
                     options: layouts,
                     accentColor: accentColor
@@ -906,54 +906,54 @@ private struct LayoutDiscoverySettingsView: View {
                 .settingsEntryAnchor()
 
                 SettingsToggleRow(
-                    title: "Hero Section",
-                    subtitle: "Show featured artwork above catalog rows",
+                    title: "Cabecera",
+                    subtitle: "Muestra arte destacado sobre los catalogos",
                     isOn: $heroEnabled,
                     accentColor: accentColor
                 )
 
                 SettingsToggleRow(
-                    title: "Poster Labels",
-                    subtitle: "Show titles below poster cards",
+                    title: "Titulos bajo posters",
+                    subtitle: "Muestra titulos debajo de las caratulas",
                     isOn: $posterLabels,
                     accentColor: accentColor
                 )
 
                 SettingsToggleRow(
-                    title: "Catalog Add-on Names",
-                    subtitle: "Show source add-on names beside catalog titles",
+                    title: "Nombre del add-on",
+                    subtitle: "Muestra el origen junto al titulo del catalogo",
                     isOn: $catalogAddonNames,
                     accentColor: accentColor
                 )
             }
 
-            SettingsGroup(title: "Discovery", subtitle: "Visibility rules for discovery and continue watching") {
+            SettingsGroup(title: "Descubrimiento", subtitle: "Reglas de visibilidad y continuar viendo") {
                 SettingsOptionRow(
-                    title: "Discover Entry",
-                    subtitle: "Where the discover surface appears",
+                    title: "Entrada de descubrir",
+                    subtitle: "Donde aparece la superficie de descubrimiento",
                     selection: $discoverLocation,
                     options: discoverLocations,
                     accentColor: accentColor
                 )
 
                 SettingsOptionRow(
-                    title: "Continue Watching",
-                    subtitle: "Default order for resume rows",
+                    title: "Continuar viendo",
+                    subtitle: "Orden por defecto de la fila",
                     selection: $continueWatchingSort,
                     options: continueWatchingSorts,
                     accentColor: accentColor
                 )
 
                 SettingsToggleRow(
-                    title: "Hide Unreleased Content",
-                    subtitle: "Filter titles before their known release date",
+                    title: "Ocultar no estrenados",
+                    subtitle: "Filtra titulos anteriores a su estreno conocido",
                     isOn: $hideUnreleased,
                     accentColor: accentColor
                 )
 
                 SettingsToggleRow(
-                    title: "Show Full Release Dates",
-                    subtitle: "Prefer exact dates when metadata provides them",
+                    title: "Fechas completas",
+                    subtitle: "Usa fechas exactas cuando existan",
                     isOn: $showFullDates,
                     accentColor: accentColor
                 )
@@ -1048,15 +1048,15 @@ private struct PlaybackSettingsView: View {
     let onSubtitleLanguages: () -> Void
 
     @AppStorage(SettingsKey.playerEngine) private var playerEngine = "Auto"
-    @AppStorage(SettingsKey.externalPlayer) private var externalPlayer = ExternalPlayer.builtIn.rawValue
+    @AppStorage(SettingsKey.externalPlayer) private var externalPlayer = ExternalPlayer.infuse.rawValue
     @AppStorage(SettingsKey.smartStreamSelection) private var smartStreamSelection = false
     @AppStorage(SettingsKey.smartStreamQuality) private var smartStreamQuality = "Highest"
     @AppStorage(SettingsKey.smartSubtitleMatching) private var smartSubtitleMatching = true
     @AppStorage(SettingsKey.autoPlayNext) private var autoPlayNext = true
     @AppStorage(SettingsKey.trailersEnabled) private var trailersEnabled = true
-    @AppStorage(SettingsKey.trailerDelay) private var trailerDelay = 7
-    @AppStorage(SettingsKey.audioLanguage) private var audioLanguage = "System"
-    @AppStorage(SettingsKey.subtitleLanguage) private var subtitleLanguage = "System"
+    @AppStorage(SettingsKey.trailerDelay) private var trailerDelay = 2
+    @AppStorage(SettingsKey.audioLanguage) private var audioLanguage = "Spanish"
+    @AppStorage(SettingsKey.subtitleLanguage) private var subtitleLanguage = "Spanish"
     @AppStorage(SettingsKey.subtitleLanguageSecondary) private var subtitleLanguageSecondary = "None"
     @AppStorage(SettingsKey.subtitleLanguageTertiary) private var subtitleLanguageTertiary = "None"
     @AppStorage(SettingsKey.forcedSubtitles) private var forcedSubtitles = true
@@ -1066,7 +1066,7 @@ private struct PlaybackSettingsView: View {
     private let engines = ["Auto", "AVPlayer", "MPVKit"]
     private let externalPlayers = ExternalPlayer.settingsOptions
     private let streamQualities = ["Highest", "4K", "1080p", "720p", "Smallest"]
-    private let languages = ["System", "English", "Arabic", "Norwegian", "Spanish", "French", "German", "Japanese"]
+    private let languages = ["Spanish"]
     private let frameRateModes = ["Off", "On start/stop", "Always"]
     private let cacheModes = ["Auto", "Small", "Medium", "Large"]
 

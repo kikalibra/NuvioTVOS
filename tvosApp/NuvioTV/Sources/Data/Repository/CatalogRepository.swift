@@ -46,11 +46,11 @@ protocol CatalogRepository {
     func getGenres(contentType: String) async throws -> [String]
 }
 
-/// Live Cinemeta-backed implementation used by the tvOS home prototype.
+/// Live Stremio add-on implementation used by the tvOS home prototype.
 final class CinemetaCatalogRepository: CatalogRepository {
-    private let baseURL = URL(string: "https://v3-cinemeta.strem.io")!
     private let decoder = JSONDecoder()
     private var cachedMetaById: [String: NuvioMeta] = [:]
+    private var cachedManifestByURL: [URL: StremioManifest] = [:]
     private var streamAddons: [StremioStreamAddon] {
         Self.configuredStreamAddonManifestURLs.map { manifestURL in
             StremioStreamAddon(
@@ -59,42 +59,42 @@ final class CinemetaCatalogRepository: CatalogRepository {
             )
         }
     }
-    private let subtitleAddons = [
-        StremioSubtitleAddon(
-            name: "OpenSubtitles v3",
-            manifestURL: URL(string: "https://opensubtitles-v3.strem.io/manifest.json")!
-        )
-    ]
     private let genres = [
-        "Action", "Adventure", "Animation", "Biography", "Comedy",
-        "Crime", "Documentary", "Drama", "Family", "Fantasy",
-        "History", "Horror", "Mystery", "Romance", "Sci-Fi",
-        "Sport", "Thriller", "War", "Western", "Reality-TV",
-        "Talk-Show", "Game-Show"
+        "Accion", "Aventura", "Animacion", "Biografia", "Comedia",
+        "Crimen", "Documental", "Drama", "Familia", "Fantasia",
+        "Historia", "Terror", "Misterio", "Romance", "Ciencia ficcion",
+        "Deportes", "Suspense", "Belica", "Western", "Reality",
+        "Entrevistas", "Concurso"
     ]
 
     func getHomeCatalogs() async throws -> [NuvioCatalog] {
-        let specs: [(id: String, name: String, type: String, catalogId: String)] = [
-            ("movie_top", "Popular - Movies", "movie", "top"),
-            ("series_top", "Popular - Series", "series", "top"),
-            ("movie_rating", "Top Rated - Movies", "movie", "imdbRating"),
-            ("series_rating", "Top Rated - Series", "series", "imdbRating")
-        ]
-
+        let sources = try await catalogSources()
         var catalogs: [NuvioCatalog] = []
-        for spec in specs {
-            let page = try await fetchCatalog(type: spec.type, catalogId: spec.catalogId, skip: nil, search: nil, genre: nil)
+        for source in sources.prefix(12) {
+            let page = (try? await fetchCatalog(
+                type: source.type,
+                catalogId: source.catalogId,
+                manifestURL: source.manifestURL,
+                skip: nil,
+                search: nil,
+                genre: nil
+            )) ?? []
+            guard !page.isEmpty else { continue }
             page.forEach { cachedMetaById[$0.id] = $0 }
             catalogs.append(
                 NuvioCatalog(
-                    id: spec.id,
-                    name: spec.name,
-                    description: spec.name,
+                    id: source.sectionId,
+                    name: source.displayName,
+                    description: source.displayName,
                     itemIds: page.map(\.id),
-                    contentType: spec.type,
-                    catalogId: spec.catalogId
+                    contentType: source.type,
+                    catalogId: source.catalogId,
+                    sourceManifestURL: source.manifestURL.absoluteString
                 )
             )
+        }
+        if catalogs.isEmpty {
+            throw NuvioCatalogError.noConfiguredAddons
         }
         return catalogs
     }
@@ -110,20 +110,6 @@ final class CinemetaCatalogRepository: CatalogRepository {
         let metaType = Self.isSeriesType(type) ? "series" : "movie"
         var lastError: Error?
 
-        // Cinemeta only resolves IMDb ids; other id spaces synced from the
-        // phone app (tmdb:, kitsu:, ...) must come from the configured add-ons.
-        if id.hasPrefix("tt") {
-            do {
-                let url = baseURL.appendingPathComponent("meta/\(metaType)/\(id).json")
-                let response: CinemetaMetaResponse = try await fetch(url)
-                let meta = response.meta.toMeta(fallbackType: metaType)
-                cachedMetaById[meta.id] = meta
-                return meta
-            } catch {
-                lastError = error
-            }
-        }
-
         for addon in streamAddons {
             do {
                 let response: CinemetaMetaResponse = try await fetch(addon.metaURL(type: metaType, id: id))
@@ -138,7 +124,7 @@ final class CinemetaCatalogRepository: CatalogRepository {
             }
         }
 
-        throw lastError ?? URLError(.badServerResponse)
+        throw lastError ?? NuvioCatalogError.noConfiguredAddons
     }
 
     private static func isSeriesType(_ type: String) -> Bool {
@@ -232,21 +218,14 @@ final class CinemetaCatalogRepository: CatalogRepository {
             return Array(addonStreams.prefix(80))
         }
 
-        return [
-            NuvioStream(
-                url: "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/BigBuckBunny.mp4",
-                name: "Sample Stream",
-                description: "Direct 1080p fallback stream",
-                addonName: "Nuvio Sample"
-            )
-        ]
+        return []
     }
 
     private func fetchSubtitleAddons(id: String, type: String) async -> [NuvioSubtitle] {
         let subtitleType = Self.isSeriesType(type) ? "series" : "movie"
         var subtitles: [NuvioSubtitle] = []
 
-        for addon in subtitleAddons {
+        for addon in streamAddons {
             do {
                 let response: StremioSubtitleResponse = try await fetch(addon.subtitleURL(type: subtitleType, id: id))
                 subtitles += response.subtitles.compactMap { $0.toNuvioSubtitle() }
@@ -271,11 +250,21 @@ final class CinemetaCatalogRepository: CatalogRepository {
 
     func search(query: String) async throws -> [NuvioMeta] {
         guard !query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return [] }
-        async let movies = fetchCatalog(type: "movie", catalogId: "top", skip: nil, search: query, genre: nil)
-        async let series = fetchCatalog(type: "series", catalogId: "top", skip: nil, search: query, genre: nil)
-        let results = try await movies + series
+        let sources = try await catalogSources()
+        var results: [NuvioMeta] = []
+        for source in sources.prefix(20) {
+            let page = (try? await fetchCatalog(
+                type: source.type,
+                catalogId: source.catalogId,
+                manifestURL: source.manifestURL,
+                skip: nil,
+                search: query,
+                genre: nil
+            )) ?? []
+            results += page
+        }
         results.forEach { cachedMetaById[$0.id] = $0 }
-        return results
+        return Self.uniqueMetas(results)
     }
 
     func browseCatalog(
@@ -291,6 +280,7 @@ final class CinemetaCatalogRepository: CatalogRepository {
         let items = try await fetchCatalog(
             type: contentType,
             catalogId: resolvedCatalogId,
+            manifestURL: nil,
             skip: skip == 0 ? nil : skip,
             search: nil,
             genre: genre
@@ -313,6 +303,7 @@ final class CinemetaCatalogRepository: CatalogRepository {
         let items = try await fetchCatalog(
             type: contentType,
             catalogId: catalogId,
+            manifestURL: nil,
             skip: skip == 0 ? nil : skip,
             search: nil,
             genre: genre
@@ -333,11 +324,14 @@ final class CinemetaCatalogRepository: CatalogRepository {
     private func fetchCatalog(
         type: String,
         catalogId: String,
+        manifestURL: URL?,
         skip: Int?,
         search: String?,
         genre: String?
     ) async throws -> [NuvioMeta] {
-        var path = "catalog/\(type)/\(catalogId)"
+        let sourceURL = try manifestURL ?? resolvedManifestURL(forCatalogId: catalogId)
+        let catalogPathId = resolvedCatalogId(catalogId)
+        var path = "catalog/\(type)/\(catalogPathId)"
         let extras = [
             search.flatMap { encodedExtra(name: "search", value: $0) },
             genre.flatMap { encodedExtra(name: "genre", value: $0) },
@@ -349,8 +343,62 @@ final class CinemetaCatalogRepository: CatalogRepository {
         }
         path += ".json"
 
-        let response: CinemetaCatalogResponse = try await fetch(baseURL.appendingPathComponent(path))
+        let response: CinemetaCatalogResponse = try await fetch(sourceURL.deletingLastPathComponent().appendingPathComponent(path))
         return response.metas.map { $0.toMeta(fallbackType: type) }
+    }
+
+    private func catalogSources() async throws -> [StremioCatalogSource] {
+        var sources: [StremioCatalogSource] = []
+        for manifestURL in Self.configuredStreamAddonManifestURLs {
+            do {
+                let manifest = try await manifest(for: manifestURL)
+                let addonName = manifest.name.trimmedNonEmpty ?? Self.streamAddonName(for: manifestURL)
+                sources += manifest.catalogs.compactMap { catalog in
+                    guard ["movie", "series"].contains(catalog.type.lowercased()) else { return nil }
+                    return StremioCatalogSource(
+                        manifestURL: manifestURL,
+                        addonName: addonName,
+                        type: Self.isSeriesType(catalog.type) ? "series" : "movie",
+                        catalogId: catalog.id,
+                        name: catalog.name.trimmedNonEmpty ?? catalog.id
+                    )
+                }
+            } catch {
+                print("No se pudo leer el manifiesto \(manifestURL): \(error.localizedDescription)")
+            }
+        }
+        if sources.isEmpty {
+            throw NuvioCatalogError.noConfiguredAddons
+        }
+        return sources
+    }
+
+    private func manifest(for url: URL) async throws -> StremioManifest {
+        if let cached = cachedManifestByURL[url] { return cached }
+        let manifest: StremioManifest = try await fetch(url)
+        cachedManifestByURL[url] = manifest
+        return manifest
+    }
+
+    private func resolvedManifestURL(forCatalogId catalogId: String) throws -> URL {
+        if let separator = catalogId.firstIndex(of: "|"),
+           let url = URL(string: String(catalogId[..<separator])) {
+            return url
+        }
+        guard let first = Self.configuredStreamAddonManifestURLs.first else {
+            throw NuvioCatalogError.noConfiguredAddons
+        }
+        return first
+    }
+
+    private func resolvedCatalogId(_ catalogId: String) -> String {
+        guard let separator = catalogId.firstIndex(of: "|") else { return catalogId }
+        return String(catalogId[catalogId.index(after: separator)...])
+    }
+
+    private static func uniqueMetas(_ metas: [NuvioMeta]) -> [NuvioMeta] {
+        var seen: Set<String> = []
+        return metas.filter { seen.insert("\($0.type):\($0.id)").inserted }
     }
 
     private func encodedExtra(name: String, value: String) -> String? {
@@ -377,6 +425,48 @@ private struct CinemetaMetaResponse: Decodable {
     let meta: CinemetaMeta
 }
 
+private enum NuvioCatalogError: LocalizedError {
+    case noConfiguredAddons
+
+    var errorDescription: String? {
+        switch self {
+        case .noConfiguredAddons:
+            return "Instala al menos un add-on Stremio para ver catalogos, detalles y fuentes."
+        }
+    }
+}
+
+private struct StremioManifest: Decodable {
+    let name: String
+    let catalogs: [StremioManifestCatalog]
+}
+
+private struct StremioManifestCatalog: Decodable {
+    let id: String
+    let type: String
+    let name: String?
+}
+
+private struct StremioCatalogSource {
+    let manifestURL: URL
+    let addonName: String
+    let type: String
+    let catalogId: String
+    let name: String
+
+    var encodedCatalogId: String {
+        "\(manifestURL.absoluteString)|\(catalogId)"
+    }
+
+    var sectionId: String {
+        "\(addonName)-\(type)-\(catalogId)".lowercased()
+    }
+
+    var displayName: String {
+        "\(name) - \(addonName)"
+    }
+}
+
 private struct StremioStreamAddon {
     let name: String
     let manifestURL: URL
@@ -393,6 +483,14 @@ private struct StremioStreamAddon {
         manifestURL
             .deletingLastPathComponent()
             .appendingPathComponent("meta")
+            .appendingPathComponent(type)
+            .appendingPathComponent("\(id).json")
+    }
+
+    func subtitleURL(type: String, id: String) -> URL {
+        manifestURL
+            .deletingLastPathComponent()
+            .appendingPathComponent("subtitles")
             .appendingPathComponent(type)
             .appendingPathComponent("\(id).json")
     }
@@ -720,20 +818,7 @@ class MockCatalogRepository: CatalogRepository {
         // Simulate network delay
         try await Task.sleep(nanoseconds: 500_000_000) // 0.5 seconds
 
-        return [
-            NuvioStream(
-                url: "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/BigBuckBunny.mp4",
-                name: "HD Stream",
-                description: "1080p",
-                addonName: "Sample Addon"
-            ),
-            NuvioStream(
-                url: "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/BigBuckBunny.mp4",
-                name: "4K Stream",
-                description: "2160p",
-                addonName: "Sample Addon"
-            )
-        ]
+        return []
     }
 
     func search(query: String) async throws -> [NuvioMeta] {

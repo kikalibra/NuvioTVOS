@@ -1,0 +1,73 @@
+name: Build tvOS IPA
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - custom-tvos-build
+
+jobs:
+  build:
+    name: Build unsigned tvOS IPA
+    runs-on: macos-15
+    timeout-minutes: 45
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Show toolchain
+        run: |
+          xcodebuild -version
+          ruby --version
+          pod --version || true
+
+      - name: Install CocoaPods dependencies
+        working-directory: tvosApp
+        run: |
+          pod install
+
+      - name: Build tvOS app without signing
+        working-directory: tvosApp
+        run: |
+          set -euo pipefail
+          DERIVED_DATA="$PWD/build/DerivedData"
+          xcodebuild \
+            -workspace NuvioTV.xcworkspace \
+            -scheme NuvioTV \
+            -configuration Release \
+            -sdk appletvos \
+            -destination 'generic/platform=tvOS' \
+            -derivedDataPath "$DERIVED_DATA" \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            DEVELOPMENT_TEAM="" \
+            clean build
+
+      - name: Package IPA
+        working-directory: tvosApp
+        run: |
+          set -euo pipefail
+          PRODUCTS="$PWD/build/DerivedData/Build/Products/Release-appletvos"
+          APP_PATH="$(find "$PRODUCTS" -maxdepth 1 -name '*.app' -type d | head -n 1)"
+          if [ -z "$APP_PATH" ]; then
+            echo "No .app found in $PRODUCTS"
+            find "$PWD/build/DerivedData/Build/Products" -maxdepth 3 -print
+            exit 1
+          fi
+
+          rm -rf Payload artifacts
+          mkdir -p Payload artifacts
+          cp -R "$APP_PATH" Payload/
+          /usr/bin/zip -qry "artifacts/NuvioTV-custom-tvOS.ipa" Payload
+          /usr/bin/du -h "artifacts/NuvioTV-custom-tvOS.ipa"
+
+      - name: Upload IPA
+        uses: actions/upload-artifact@v4
+        with:
+          name: NuvioTV-custom-tvOS-ipa
+          path: tvosApp/artifacts/NuvioTV-custom-tvOS.ipa
+          if-no-files-found: error

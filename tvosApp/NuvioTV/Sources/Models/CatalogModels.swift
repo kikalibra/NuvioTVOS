@@ -18,6 +18,7 @@ struct NuvioCatalog: Identifiable, Codable {
     let itemIds: [String]
     let contentType: String?
     let catalogId: String?
+    let sourceManifestURL: String?
 
     init(
         id: String,
@@ -25,7 +26,8 @@ struct NuvioCatalog: Identifiable, Codable {
         description: String,
         itemIds: [String],
         contentType: String? = nil,
-        catalogId: String? = nil
+        catalogId: String? = nil,
+        sourceManifestURL: String? = nil
     ) {
         self.id = id
         self.name = name
@@ -33,6 +35,7 @@ struct NuvioCatalog: Identifiable, Codable {
         self.itemIds = itemIds
         self.contentType = contentType
         self.catalogId = catalogId
+        self.sourceManifestURL = sourceManifestURL
     }
 }
 

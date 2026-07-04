@@ -84,7 +84,7 @@ struct PosterCard: View {
 
                 if showsPosterTitle {
                     Text(meta.name)
-                        .font(.system(size: homeLayout == "Compact" ? 18 : 20, weight: isFocused ? .semibold : .medium))
+                        .font(.system(size: homeLayout == "Compact" ? 13 : 15, weight: isFocused ? .semibold : .medium))
                         .foregroundColor(titleColor)
                         .lineLimit(1)
                         .frame(width: cardWidth, alignment: .leading)
@@ -175,20 +175,20 @@ struct PosterCard: View {
         VStack(alignment: .leading, spacing: 3) {
             if let continueEpisodeText {
                 Text(continueEpisodeText)
-                    .font(.system(size: 25, weight: .medium))
+                    .font(.system(size: 18, weight: .medium))
                     .foregroundColor(.white)
                     .lineLimit(1)
             }
 
             Text(meta.name)
-                .font(.system(size: 28, weight: .semibold))
+                .font(.system(size: 21, weight: .semibold))
                 .foregroundColor(.white)
                 .lineLimit(1)
                 .minimumScaleFactor(0.82)
 
             if let continueEpisodeTitleText, !continueEpisodeTitleText.isEmpty {
                 Text(continueEpisodeTitleText)
-                    .font(.system(size: 23, weight: .medium))
+                    .font(.system(size: 17, weight: .medium))
                     .foregroundColor(.white.opacity(0.66))
                     .lineLimit(1)
                     .minimumScaleFactor(0.82)
@@ -200,7 +200,7 @@ struct PosterCard: View {
 
     private var fallbackTitle: some View {
         Text(meta.name)
-            .font(.custom("Inter-Bold", size: 34))
+            .font(.custom("Inter-Bold", size: 24))
             .foregroundColor(.white)
             .lineLimit(2)
     }
@@ -209,7 +209,7 @@ struct PosterCard: View {
     private var continueBadge: some View {
         if let continueBadgeDisplayText {
             Text(continueBadgeDisplayText)
-                .font(.system(size: 22, weight: .semibold))
+                .font(.system(size: 15, weight: .semibold))
                 .foregroundColor(.white)
                 .lineLimit(1)
                 .minimumScaleFactor(0.65)
@@ -262,9 +262,9 @@ struct PosterCard: View {
     #if os(tvOS)
     private var cardWidth: CGFloat {
         if isLandscape {
-            return 560
+            return 500
         }
-        return homeLayout == "Compact" ? 170 : 210
+        return homeLayout == "Compact" ? 145 : 180
     }
 
     /// Width the card occupies in the row layout — and therefore its focus
@@ -273,23 +273,23 @@ struct PosterCard: View {
     /// vertical navigation onto the neighbouring column. The 560pt landscape art
     /// overflows this frame to the right and is drawn above siblings (zIndex).
     private var layoutWidth: CGFloat {
-        homeLayout == "Compact" ? 170 : 210
+        homeLayout == "Compact" ? 145 : 180
     }
 
     private var cardHeight: CGFloat {
-        isLandscape ? 315 : (homeLayout == "Compact" ? 255 : 315)
+        isLandscape ? 281 : (homeLayout == "Compact" ? 218 : 270)
     }
 
     private var totalCardHeight: CGFloat {
-        cardHeight + (showsPosterTitle ? 36 : 0)
+        cardHeight + (showsPosterTitle ? 28 : 0)
     }
 
     private var landscapeLogoWidth: CGFloat {
-        250
+        220
     }
 
     private var landscapeLogoHeight: CGFloat {
-        76
+        64
     }
 
     private var cardCornerRadius: CGFloat {

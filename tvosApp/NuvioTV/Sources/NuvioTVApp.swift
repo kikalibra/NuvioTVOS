@@ -28,11 +28,11 @@ enum TVScreen {
 }
 
 enum TVTab: String, CaseIterable, Identifiable {
-    case profile = "Profile"
-    case home = "Home"
-    case search = "Search"
-    case library = "Library"
-    case settings = "Settings"
+    case profile = "Perfil"
+    case home = "Inicio"
+    case search = "Buscar"
+    case library = "Biblioteca"
+    case settings = "Ajustes"
 
     var id: String { rawValue }
 
@@ -130,6 +130,7 @@ struct ContentView: View {
         // on Home, so Menu there keeps its normal tab-level behaviour.
         .onExitCommand(perform: isOverlayPresented ? dismissOverlay : nil)
         .onAppear {
+            applySpanishTVDefaults(to: ProfileSettings.current)
             syncManager.attach(authManager: authManager, profileViewModel: profileViewModel)
             guard !resolvedInitialScreen else { return }
             resolvedInitialScreen = true
@@ -160,8 +161,22 @@ struct ContentView: View {
             }
         }
         .onReceive(profileViewModel.$activeProfile) { profile in
+            applySpanishTVDefaults(to: ProfileSettings.store(for: profile?.id))
             syncManager.activeProfileChanged(profile)
         }
+    }
+
+    private func applySpanishTVDefaults(to store: UserDefaults) {
+        store.set("Spanish", forKey: SettingsKey.language)
+        store.set("Spanish", forKey: SettingsKey.audioLanguage)
+        store.set("Spanish", forKey: SettingsKey.subtitleLanguage)
+        store.set("None", forKey: SettingsKey.subtitleLanguageSecondary)
+        store.set("None", forKey: SettingsKey.subtitleLanguageTertiary)
+        store.set(ExternalPlayer.infuse.rawValue, forKey: SettingsKey.externalPlayer)
+        store.set("Compact", forKey: SettingsKey.homeLayout)
+        store.set(false, forKey: SettingsKey.posterLabels)
+        store.set(true, forKey: SettingsKey.trailersEnabled)
+        store.set(2, forKey: SettingsKey.trailerDelay)
     }
 
     /// Whether Details or Player is currently covering the tab view.
@@ -867,7 +882,7 @@ struct TVHomeView: View {
     @AppStorage(SettingsKey.bodyColor) private var bodyColor = SettingsBackground.charcoal.rawValue
     @AppStorage(SettingsKey.heroEnabled) private var heroEnabled = true
     @AppStorage(SettingsKey.trailersEnabled) private var trailersEnabled = true
-    @AppStorage(SettingsKey.trailerDelay) private var trailerDelay = 7
+    @AppStorage(SettingsKey.trailerDelay) private var trailerDelay = 2
     @AppStorage(SettingsKey.fastNavigation) private var fastNavigation = false
     @AppStorage(SettingsKey.hideUnreleased) private var hideUnreleased = false
     @AppStorage(SettingsKey.smoothFocus) private var smoothFocus = true
@@ -906,6 +921,13 @@ struct TVHomeView: View {
             )
             .ignoresSafeArea()
             .frame(maxWidth: .infinity, maxHeight: .infinity)
+
+            if let trailerMeta = previewTrailerMeta {
+                BackgroundTrailerPreview(meta: trailerMeta)
+                    .id(trailerMeta.id)
+                    .ignoresSafeArea()
+                    .transition(.opacity)
+            }
             
             // 2. Gradients overlay for backdrop blending and readability.
             // Uses the selected body background color (not pure black) so the
@@ -1261,6 +1283,7 @@ struct TVHomeView: View {
                         items: items,
                         contentType: catalog.contentType,
                         catalogId: catalog.catalogId,
+                        sourceManifestURL: catalog.sourceManifestURL,
                         nextSkip: items.count,
                         hasMore: catalog.contentType != nil && catalog.catalogId != nil && !items.isEmpty
                     )
@@ -1315,6 +1338,7 @@ struct TVHomeView: View {
               !section.isLoadingMore,
               let contentType = section.contentType,
               let catalogId = section.catalogId,
+              let sourceManifestURL = section.sourceManifestURL,
               let itemIndex = section.items.firstIndex(where: { $0.id == currentItem.id }),
               itemIndex >= max(section.items.count - TVHomeRowPrefetchThreshold, 0) else {
             return
@@ -1327,7 +1351,7 @@ struct TVHomeView: View {
             do {
                 let page = try await repository.browseCatalog(
                     contentType: contentType,
-                    catalogId: catalogId,
+                    catalogId: "\(sourceManifestURL)|\(catalogId)",
                     skip: requestedSkip,
                     genre: nil
                 )
@@ -1372,6 +1396,16 @@ struct TVHomeView: View {
         }
     }
 
+    private var previewTrailerMeta: NuvioMeta? {
+        guard let landscapeFocusedId,
+              let focusedMeta,
+              landscapeFocusedId.hasSuffix("\u{1}\(focusedMeta.id)"),
+              focusedMeta.trailerYtIds?.isEmpty == false else {
+            return nil
+        }
+        return focusedMeta
+    }
+
     private func clearLandscapeFocus(cardKey: String) {
         if pendingLandscapeFocusedId == cardKey {
             pendingLandscapeFocusedId = nil
@@ -1396,6 +1430,7 @@ struct TVHomeSection: Identifiable {
     var items: [NuvioMeta]
     var contentType: String? = nil
     var catalogId: String? = nil
+    var sourceManifestURL: String? = nil
     var nextSkip: Int? = nil
     var hasMore: Bool = false
     var isLoadingMore: Bool = false
@@ -1424,6 +1459,52 @@ final class TVHomeStore: ObservableObject {
 
 private let TVHomeRowPrefetchThreshold = 6
 
+private struct BackgroundTrailerPreview: View {
+    let meta: NuvioMeta
+
+    @StateObject private var viewModel = PlayerViewModel()
+
+    var body: some View {
+        ZStack {
+            MPVVideoSurface(controller: viewModel.playerController)
+                .opacity(viewModel.status == .playing || viewModel.status == .paused ? 1 : 0)
+                .animation(.easeInOut(duration: 0.35), value: viewModel.status)
+
+            LinearGradient(
+                stops: [
+                    .init(color: .black.opacity(0.52), location: 0),
+                    .init(color: .black.opacity(0.26), location: 0.45),
+                    .init(color: .black.opacity(0.72), location: 1)
+                ],
+                startPoint: .top,
+                endPoint: .bottom
+            )
+        }
+        .allowsHitTesting(false)
+        .task(id: meta.id) {
+            guard let ytId = meta.trailerYtIds?
+                .map({ $0.trimmingCharacters(in: .whitespacesAndNewlines) })
+                .first(where: { !$0.isEmpty }),
+                  let url = URL(string: "https://www.youtube.com/watch?v=\(ytId)") else {
+                return
+            }
+
+            viewModel.setMuted(true)
+            viewModel.load(
+                url: url,
+                meta: meta,
+                subtitle: PlaybackMarkers.trailerSubtitle,
+                externalSubtitles: [],
+                resumeFrom: nil
+            )
+            viewModel.setMuted(true)
+        }
+        .onDisappear {
+            viewModel.shutdown()
+        }
+    }
+}
+
 private struct TVHeroView: View {
     let meta: NuvioMeta
     /// Continue Watching entry for this title, when one exists. Lets the hero
@@ -1439,7 +1520,7 @@ private struct TVHeroView: View {
                 CachedHeroLogo(url: logoUrl, title: meta.name)
             } else {
                 Text(meta.name)
-                    .font(.custom("Inter-Bold", size: 54))
+                    .font(.custom("Inter-Bold", size: 38))
                     .lineLimit(2)
                     .foregroundColor(.white)
             }
@@ -1448,13 +1529,13 @@ private struct TVHeroView: View {
 
             if let continueItem {
                 Text(continueItem.isUpNextEntry ? "NEXT UP" : continueItem.remainingText.uppercased())
-                    .font(.custom("Inter-SemiBold", size: 22))
+                    .font(.custom("Inter-SemiBold", size: 16))
                     .foregroundColor(.white.opacity(0.66))
             }
 
             if let description = heroDescription {
                 Text(description.wrappedEveryNWords(9))
-                    .font(.custom("Inter-Regular", size: 24))
+                    .font(.custom("Inter-Regular", size: 17))
                     .foregroundColor(.white)
                     .lineSpacing(3)
                     .lineLimit(4)
@@ -1464,9 +1545,9 @@ private struct TVHeroView: View {
         }
         .foregroundColor(.white)
         .padding(.leading, TVLayout.rowLeading)
-        .padding(.top, homeLayout == "Compact" ? 82 : 140)
+        .padding(.top, homeLayout == "Compact" ? 72 : 116)
         .padding(.bottom, 20)
-        .frame(height: homeLayout == "Compact" ? 390 : 500, alignment: .bottomLeading)
+        .frame(height: homeLayout == "Compact" ? 330 : 420, alignment: .bottomLeading)
     }
 
     /// "S1 E3 · Title" for the episode in progress; nil for movies or when the
@@ -1511,11 +1592,11 @@ private struct CachedHeroLogo: View {
                     .id(loadedURL)
             } else {
                 Text(title)
-                    .font(.custom("Inter-Bold", size: 54))
+                    .font(.custom("Inter-Bold", size: 38))
                     .lineLimit(2)
             }
         }
-        .frame(width: 440, height: 114, alignment: .leading)
+        .frame(width: 360, height: 94, alignment: .leading)
         .task(id: url) {
             guard url != loadedURL, let imageURL = URL(string: url) else {
                 outgoingImage = nil
@@ -1583,11 +1664,11 @@ private struct TVCatalogRow: View {
     @AppStorage(SettingsKey.smoothFocus) private var smoothFocus = true
 
     private var compactPosterWidth: CGFloat {
-        homeLayout == "Compact" ? 170 : 210
+        homeLayout == "Compact" ? 145 : 180
     }
 
     private var rowSpacing: CGFloat {
-        homeLayout == "Compact" ? 22 : 28
+        homeLayout == "Compact" ? 18 : 24
     }
 
     // Step between successive (portrait) card leading edges. Only the focused
@@ -1597,14 +1678,14 @@ private struct TVCatalogRow: View {
 
     // Card height (315) + vertical breathing room for the focus border/shadow.
     private var stripHeight: CGFloat {
-        let imageHeight: CGFloat = homeLayout == "Compact" ? 255 : 315
-        return imageHeight + (posterLabels ? 48 : 0) + 56
+        let imageHeight: CGFloat = homeLayout == "Compact" ? 218 : 270
+        return imageHeight + (posterLabels ? 36 : 0) + 46
     }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             Text(title)
-                .font(.custom("Inter-Bold", size: 30))
+                .font(.custom("Inter-Bold", size: 22))
                 .foregroundColor(.white)
                 .padding(.leading, TVLayout.rowLeading)
 

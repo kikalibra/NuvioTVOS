@@ -60,7 +60,7 @@ enum QualityOption: Identifiable, Equatable {
 /// engine. `.builtIn` plays in-app; the rest build a deep link that opens an
 /// installed tvOS app (Infuse, VLC, Outplayer) with the stream URL.
 enum ExternalPlayer: String, CaseIterable, Identifiable {
-    case builtIn = "Nuvio (Built-in)"
+    case builtIn = "Nuvio (integrado)"
     case infuse = "Infuse"
     case vlc = "VLC"
     case outplayer = "Outplayer"
@@ -70,9 +70,9 @@ enum ExternalPlayer: String, CaseIterable, Identifiable {
     /// Every option's display label, in the order shown in Settings.
     static var settingsOptions: [String] { allCases.map(\.rawValue) }
 
-    /// Resolve a stored setting value, defaulting to the built-in player.
+    /// Resolve a stored setting value, defaulting to Infuse for user-initiated playback.
     static func from(_ rawValue: String?) -> ExternalPlayer {
-        guard let rawValue, let player = ExternalPlayer(rawValue: rawValue) else { return .builtIn }
+        guard let rawValue, let player = ExternalPlayer(rawValue: rawValue) else { return .infuse }
         return player
     }
 

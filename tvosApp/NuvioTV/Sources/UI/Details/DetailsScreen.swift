@@ -277,7 +277,7 @@ struct DetailsScreen: View {
         var components = URLComponents(string: "https://api.themoviedb.org/3/\(mediaPath)/\(tmdbId)/videos")
         components?.queryItems = [
             URLQueryItem(name: "api_key", value: tmdbApiKey),
-            URLQueryItem(name: "language", value: "en-US")
+            URLQueryItem(name: "language", value: "es-ES")
         ]
         guard let url = components?.url else { return nil }
 
@@ -388,8 +388,8 @@ actor YouTubeTrailerResolver {
                 "osVersion": "12",
                 "platform": "MOBILE",
                 "androidSdkVersion": 32,
-                "hl": "en",
-                "gl": "US"
+                "hl": "es",
+                "gl": "ES"
             ],
             priority: 0
         ),
@@ -405,8 +405,8 @@ actor YouTubeTrailerResolver {
                 "osVersion": "14",
                 "platform": "MOBILE",
                 "androidSdkVersion": 34,
-                "hl": "en",
-                "gl": "US"
+                "hl": "es",
+                "gl": "ES"
             ],
             priority: 1
         ),
@@ -422,8 +422,8 @@ actor YouTubeTrailerResolver {
                 "osName": "iPhone",
                 "osVersion": "17.4.0.21E219",
                 "platform": "MOBILE",
-                "hl": "en",
-                "gl": "US"
+                "hl": "es",
+                "gl": "ES"
             ],
             priority: 2
         )
@@ -435,7 +435,7 @@ actor YouTubeTrailerResolver {
         configuration.timeoutIntervalForRequest = 20
         configuration.timeoutIntervalForResource = 30
         configuration.httpAdditionalHeaders = [
-            "Accept-Language": "en-US,en;q=0.9"
+            "Accept-Language": "es-ES,es;q=0.9"
         ]
         return URLSession(configuration: configuration)
     }()
@@ -582,7 +582,7 @@ actor YouTubeTrailerResolver {
             return cachedConfig
         }
 
-        guard let url = URL(string: "https://www.youtube.com/watch?v=dQw4w9WgXcQ&hl=en") else {
+        guard let url = URL(string: "https://www.youtube.com/watch?v=dQw4w9WgXcQ&hl=es") else {
             throw URLError(.badURL)
         }
 
@@ -744,7 +744,7 @@ actor YouTubeTrailerResolver {
     }
 
     private func addDefaultHeaders(to request: inout URLRequest) {
-        request.setValue("en-US,en;q=0.9", forHTTPHeaderField: "Accept-Language")
+        request.setValue("es-ES,es;q=0.9", forHTTPHeaderField: "Accept-Language")
         request.setValue(Self.defaultUserAgent, forHTTPHeaderField: "User-Agent")
     }
 
